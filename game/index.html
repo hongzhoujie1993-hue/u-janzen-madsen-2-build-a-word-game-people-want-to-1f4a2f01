@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Great Vowel Heist — a word game</title>
+<style>
+  :root {
+    --navy: #0a1128; --navy2: #101d42; --card: #16224a; --card2: #1b2c5c;
+    --gold: #f5c542; --gold2: #d4af37; --cream: #f3e9c8; --muted: #9aa7cc;
+    --green: #2ecc71; --red: #e74c3c; --line: #3a4a7d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--cream);
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    background: radial-gradient(900px 500px at 50% -10%, #1c2f66 0%, var(--navy) 55%, #060a18 100%);
+  }
+  #app { max-width: 860px; margin: 0 auto; padding: 18px 20px 40px; }
+  h1, h2, h3 { font-family: Palatino, "Palatino Linotype", Georgia, serif; color: var(--gold); margin: 0 0 8px; }
+  h1 { font-size: 38px; letter-spacing: 1px; text-align: center; line-height: 1.1; }
+  .tag { text-align: center; color: var(--muted); font-style: italic; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 12px; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (max-width: 640px) { .duo { grid-template-columns: 1fr; } }
+  .card h2 { font-size: 22px; }
+  .gold-rule { border: none; border-top: 2px solid var(--gold2); margin: 14px 0; opacity: .7; }
+  .prices { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 10px 0 4px; }
+  .price { border: 1px solid var(--gold2); border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 74px; background: var(--card2); }
+  .price b { display: block; font-size: 24px; color: var(--gold); }
+  .price span { font-size: 13px; color: var(--muted); }
+  .btn {
+    display: inline-block; border: none; cursor: pointer; border-radius: 10px;
+    background: var(--gold2); color: #1a1405; font-weight: 700; font-size: 17px;
+    padding: 12px 26px; font-family: inherit;
+  }
+  .btn:hover:not(:disabled) { background: var(--gold); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.ghost { background: transparent; border: 1px solid var(--gold2); color: var(--gold); }
+  .btn.small { font-size: 14px; padding: 8px 16px; }
+  .center { text-align: center; }
+  .hud { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat { flex: 1; min-width: 110px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; text-align: center; }
+  .stat b { display: block; font-size: 22px; color: var(--gold); }
+  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .clue { font-size: 19px; text-align: center; font-style: italic; color: var(--cream); margin: 6px 0 16px; }
+  .clue::before { content: "\201C"; color: var(--gold); }
+  .clue::after { content: "\201D"; color: var(--gold); }
+  .tiles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 18px; }
+  .tile {
+    width: 52px; height: 62px; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 800; border-radius: 10px; background: var(--card2);
+    border: 2px solid var(--line); color: var(--gold); user-select: none;
+  }
+  .tile.vault { cursor: pointer; border-style: dashed; color: var(--muted); background: #0d1734; }
+  .tile.vault:hover { border-color: var(--gold); color: var(--gold); }
+  .tile.vault.sel { border-color: var(--gold); border-style: solid; color: var(--gold); box-shadow: 0 0 0 3px rgba(245,197,66,.35); }
+  .tile.locked { background: #123f27; border-color: var(--green); border-style: solid; color: #8dffb0; cursor: default; }
+  .tile .sub { display: block; font-size: 9px; font-weight: 400; letter-spacing: 1px; }
+  .shop { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 6px 0 4px; }
+  .vowel {
+    width: 92px; padding: 10px 0 8px; border-radius: 12px; cursor: pointer; text-align: center;
+    background: var(--card2); border: 2px solid var(--gold2); color: var(--cream); font-family: inherit;
+  }
+  .vowel:hover:not(:disabled) { background: #24386e; }
+  .vowel:disabled { opacity: .4; cursor: not-allowed; }
+  .vowel b { display: block; font-size: 26px; color: var(--gold); }
+  .vowel span { font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .solve-row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .solve-row input {
+    font-size: 17px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: #0d1734; color: var(--cream); width: 240px; text-transform: uppercase; font-family: inherit;
+  }
+  .msg { min-height: 26px; text-align: center; font-size: 16px; margin: 10px 0 0; }
+  .msg.good { color: #8dffb0; } .msg.bad { color: #ff9a8a; } .msg.info { color: var(--muted); }
+  .strikes { font-size: 20px; letter-spacing: 4px; }
+  .strikes .on { color: var(--red); } .strikes .off { color: var(--line); }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(4,8,20,.82); display: flex;
+    align-items: center; justify-content: center; padding: 20px; z-index: 10;
+  }
+  .overlay .card { max-width: 520px; width: 100%; text-align: center; background: var(--navy2); }
+  .big-score { font-size: 52px; color: var(--gold); font-weight: 800; font-family: Palatino, Georgia, serif; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .grid .stat { min-width: 0; }
+  .wordlist { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+  .wordlist span { background: #123f27; border: 1px solid var(--green); color: #8dffb0; border-radius: 8px; padding: 4px 10px; font-weight: 700; letter-spacing: 1px; }
+  .wordlist span.escaped { background: #3d1520; border-color: var(--red); color: #ff9a8a; }
+  ul.rules { line-height: 1.5; margin: 6px 0; padding-left: 20px; }
+  ul.rules li { margin-bottom: 3px; }
+  kbd { background: #0d1734; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; font-family: inherit; font-size: 14px; }
+  .foot { text-align: center; color: var(--muted); font-size: 13px; margin-top: 18px; }
+  @media (max-width: 560px) { h1 { font-size: 32px; } .tile { width: 42px; height: 52px; font-size: 24px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* The Great Vowel Heist — a word game.
+   Someone stole every vowel from the secret word. Buy the vowels back
+   from the fence, one vault at a time, before the word escapes. */
+var VOWELS = ["A", "E", "I", "O", "U"];
+var PRICE = { A: 1, E: 1, I: 2, O: 2, U: 3 };
+var WORDS_PER_GAME = 8, COINS_PER_WORD = 12, MAX_STRIKES = 3;
+var WORDS = [
+  ["GOLD", "The metal every pirate buries"],
+  ["MOON", "It lights the night sky"],
+  ["STAR", "Twinkle, twinkle, little ___"],
+  ["FISH", "It swims in the sea"],
+  ["BOOK", "You read it cover to cover"],
+  ["RAIN", "It falls from clouds"],
+  ["WIND", "You cannot see it, but you can feel it"],
+  ["FIRE", "It burns wood and warms the house"],
+  ["CAKE", "Blow out the candles on it"],
+  ["MILK", "It comes from cows and goes in cereal"],
+  ["BIRD", "It sings at dawn and flies south"],
+  ["SHIP", "It sails the seven seas"],
+  ["KING", "He wears the crown"],
+  ["DOOR", "Knock before you open it"],
+  ["BELL", "It rings at the end of class"],
+  ["COAT", "You wear it when it snows"],
+  ["FROG", "It croaks by the pond"],
+  ["LION", "King of the jungle"],
+  ["BEAR", "It hibernates all winter"],
+  ["WOLF", "It howls at the moon"],
+  ["APPLE", "Keeps the doctor away, they say"],
+  ["BREAD", "Bakers bake it every morning"],
+  ["CLOUD", "It floats and sometimes rains"],
+  ["DREAM", "You chase it while you sleep"],
+  ["EAGLE", "It soars higher than any bird"],
+  ["FLAME", "A candle's flickering tongue"],
+  ["GRAPE", "It grows on vines and becomes wine"],
+  ["HEART", "It beats about a hundred thousand times a day"],
+  ["HORSE", "Cowboys ride it into the sunset"],
+  ["JUICE", "Squeezed from oranges"],
+  ["LIGHT", "Flip the switch and it appears"],
+  ["MAGIC", "Abracadabra!"],
+  ["MUSIC", "It soothes the savage beast"],
+  ["OCEAN", "It covers most of the Earth"],
+  ["PIANO", "It has 88 keys but opens no doors"],
+  ["QUEEN", "She rules beside the king"],
+  ["RIVER", "It flows to the sea"],
+  ["SNAKE", "It hisses and sheds its skin"],
+  ["TABLE", "You eat dinner at it"],
+  ["TIGER", "It has stripes and a mighty roar"],
+  ["WATER", "You cannot live without it"],
+  ["ZEBRA", "A horse in striped pyjamas"],
+  ["PIZZA", "Topped with cheese and pepperoni"],
+  ["GHOST", "It haunts the old mansion"],
+  ["CANDY", "Kids trade it on Halloween"],
+  ["BANANA", "Monkeys go bananas for it"],
+  ["BRIDGE", "It spans the river"],
+  ["CASTLE", "A king's fortified home"],
+  ["DRAGON", "It breathes fire and guards treasure"],
+  ["FOREST", "Full of trees and hidden paths"],
+  ["GUITAR", "Strum it around the campfire"],
+  ["ISLAND", "Land surrounded by water"],
+  ["JUNGLE", "Where the wild things live"],
+  ["MARKET", "Farmers sell vegetables here"],
+  ["ORANGE", "Both a fruit and a colour"],
+  ["PIRATE", "He hunts for buried treasure"],
+  ["ROCKET", "It blasts off to the stars"],
+  ["SILVER", "Second place takes this metal"],
+  ["TEMPLE", "A sacred place of worship"],
+  ["TURTLE", "Slow and steady wins the race"],
+  ["VIOLIN", "Played with a bow, not a pick"],
+  ["WINTER", "The coldest season of all"],
+  ["YELLOW", "The colour of sunshine and lemons"],
+  ["CAMERA", "It captures the moment"],
+  ["CIRCUS", "Clowns and acrobats perform here"],
+  ["BALLOON", "It pops if you squeeze it too hard"],
+  ["CAPTAIN", "He commands the ship"],
+  ["DIAMOND", "A girl's best friend, they say"],
+  ["ELEPHANT", "It never forgets"],
+  ["FREEDOM", "What every caged bird dreams of"],
+  ["GARDEN", "Where flowers grow"],
+  ["LANTERN", "It lights the festival night"],
+  ["MYSTERY", "A puzzle waiting to be solved"],
+  ["POPCORN", "It pops at the movies"],
+  ["RAINBOW", "It appears after the rain"],
+  ["SAPPHIRE", "A deep blue precious gem"],
+  ["THUNDER", "It follows lightning"],
+  ["WHISPER", "Say it very, very quietly"],
+  ["BICYCLE", "Two wheels and a lot of pedalling"],
+  ["PENGUIN", "A bird that waddles and never flies"]
+];
+
+/* ---------- helpers ---------- */
+function $(sel) { return document.querySelector(sel); }
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function isVowel(ch) { return VOWELS.indexOf(ch) >= 0; }
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(arr, rand) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1));
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+function params() { return new URLSearchParams(location.search); }
+
+/* ---------- state ---------- */
+var screen = "start";           // start | play | end
+var deck = [];                  // shuffled [word, clue] pairs for this game
+var wordIndex = 0;
+var word = "", clue = "";
+var vaults = [];                // letter positions that are vowels
+var locked = {};                // position -> true when its vowel is revealed
+var selected = 0;               // index into vaults
+var coins = COINS_PER_WORD, strikes = 0, peekUsed = false;
+var score = 0, streak = 0, bestStreak = 0;
+var buys = 0, goodBuys = 0;     // vowel accuracy
+var coinsUnspent = 0;
+var cracked = [];               // words cracked, in order
+var escaped = [];               // words that got away
+var message = "", messageKind = "info";
+var overlay = null;             // {kind:"cracked"|"escaped", points:number} | null
+var demoEnd = null;             // fabricated end-screen stats for ?shot=end
+
+function newGame(seed) {
+  var rand = seed ? mulberry32(seed) : Math.random;
+  deck = shuffle(WORDS, rand).slice(0, WORDS_PER_GAME);
+  wordIndex = 0; score = 0; streak = 0; bestStreak = 0;
+  buys = 0; goodBuys = 0; coinsUnspent = 0;
+  cracked = []; escaped = []; overlay = null; demoEnd = null;
+  startWord();
+  screen = "play";
+}
+function startWord() {
+  var pair = deck[wordIndex];
+  word = pair[0]; clue = pair[1];
+  vaults = [];
+  for (var i = 0; i < word.length; i++) if (isVowel(word[i])) vaults.push(i);
+  locked = {}; selected = 0;
+  coins = COINS_PER_WORD; strikes = 0; peekUsed = false;
+  message = "Pick a vault, then buy its vowel from the fence.";
+  messageKind = "info";
+  overlay = null;
+}
+function vaultLetter(pos) { return word[pos]; }
+function allLocked() {
+  for (var i = 0; i < vaults.length; i++) if (!locked[vaults[i]]) return false;
+  return true;
+}
+function setMsg(text, kind) { message = text; messageKind = kind || "info"; render(); }
+
+/* ---------- actions ---------- */
+function selectVault(k) {
+  if (screen !== "play" || overlay) return;
+  if (k < 0 || k >= vaults.length) return;
+  selected = k; render();
+}
+function buyVowel(v) {
+  if (screen !== "play" || overlay) return;
+  var price = PRICE[v];
+  if (coins < price) { setMsg("Not enough coins for " + v + " — it costs " + price + ", you have " + coins + ".", "bad"); return; }
+  var pos = vaults[selected];
+  if (locked[pos]) { setMsg("That vault is already open.", "info"); return; }
+  coins -= price; buys++;
+  if (vaultLetter(pos) === v) {
+    locked[pos] = true; goodBuys++;
+    if (allLocked()) { crackWord(0); return; }
+    setMsg(v + " clicks open! The vault was hiding a " + v + ".", "good");
+    // move selection to the next still-locked vault
+    for (var i = 0; i < vaults.length; i++) if (!locked[vaults[i]]) { selected = i; break; }
+  } else {
+    strikes++;
+    if (strikes >= MAX_STRIKES) { escapeWord("Wrong vowel — " + v + " is not hiding here. That was strike three."); return; }
+    setMsg(v + " is not in this vault. Strike " + strikes + " of " + MAX_STRIKES + " — the word is getting nervous.", "bad");
+  }
+  render();
+}
+function crackWord(bonus) {
+  var points = 100 + 10 * coins + bonus;
+  score += points;
+  streak++; if (streak > bestStreak) bestStreak = streak;
+  coinsUnspent += coins;
+  cracked.push(word);
+  overlay = { kind: "cracked", points: points, bonus: bonus };
+  render();
+}
+function escapeWord(why) {
+  streak = 0;
+  escaped.push(word);
+  overlay = { kind: "escaped", points: 0, why: why };
+  render();
+}
+function nextWord() {
+  wordIndex++;
+  if (wordIndex >= WORDS_PER_GAME) { screen = "end"; overlay = null; }
+  else startWord();
+  render();
+}
+function peek() {
+  if (screen !== "play" || overlay) return;
+  if (peekUsed) { setMsg("You already peeked at this word.", "info"); return; }
+  var open = [];
+  for (var i = 0; i < vaults.length; i++) if (!locked[vaults[i]]) open.push(vaults[i]);
+  if (open.length === 0) return;
+  peekUsed = true;
+  score = Math.max(0, score - 15);
+  var pos = open[Math.floor(Math.random() * open.length)];
+  locked[pos] = true;
+  if (allLocked()) { crackWord(0); setMsg("Peek revealed the last vowel — word cracked!", "good"); return; }
+  setMsg("Peek: a loose floorboard shows a " + vaultLetter(pos) + " hiding in vault " + (vaults.indexOf(pos) + 1) + ". (−15 points)", "good");
+  render();
+}
+function solve() {
+  if (screen !== "play" || overlay) return;
+  var input = $("#solve-input");
+  if (!input) return;
+  var guess = input.value.trim().toUpperCase();
+  if (!guess) { setMsg("Type the whole word first, then hit Solve it.", "info"); return; }
+  if (guess === word) {
+    for (var i = 0; i < vaults.length; i++) locked[vaults[i]] = true;
+    crackWord(50);
+  } else {
+    score = Math.max(0, score - 20);
+    strikes++;
+    input.value = "";
+    if (strikes >= MAX_STRIKES) { escapeWord("“" + guess + "” is not the word. That was strike three — it slipped away."); return; }
+    setMsg("“" + esc(guess) + "” is not the word. −20 points, strike " + strikes + " of " + MAX_STRIKES + ".", "bad");
+    render();
+  }
+}
+
+/* ---------- rendering ---------- */
+function strikeHtml() {
+  var s = "";
+  for (var i = 0; i < MAX_STRIKES; i++) s += '<span class="' + (i < strikes ? "on" : "off") + '">\u2715</span>';
+  return '<span class="strikes">' + s + "</span>";
+}
+function tilesHtml() {
+  var html = '<div class="tiles">';
+  for (var i = 0; i < word.length; i++) {
+    var ch = word[i];
+    if (isVowel(ch)) {
+      var vi = vaults.indexOf(i);
+      if (locked[i]) html += '<div class="tile locked">' + ch + "</div>";
+      else html += '<div class="tile vault' + (vi === selected ? " sel" : "") + '" data-vault="' + vi + '" title="Vault ' + (vi + 1) + ' — click, then buy a vowel">?</div>';
+    } else {
+      html += '<div class="tile">' + ch + "</div>";
+    }
+  }
+  return html + "</div>";
+}
+function shopHtml() {
+  var html = '<div class="shop">';
+  for (var i = 0; i < VOWELS.length; i++) {
+    var v = VOWELS[i];
+    html += '<button class="vowel" data-vowel="' + v + '"' + (coins < PRICE[v] ? " disabled" : "") + "><b>" + v + "</b><span>" + PRICE[v] + (PRICE[v] === 1 ? " coin" : " coins") + "</span></button>";
+  }
+  return html + "</div>";
+}
+function renderStart() {
+  return '<h1>&#128272; THE GREAT<br>VOWEL HEIST</h1>'
+    + '<p class="tag">Someone stole every vowel from the secret word. Buy them back &mdash; before the word escapes.</p>'
+    + '<div class="card"><h2>How to play</h2><ul class="rules">'
+    + "<li><b>The word on screen has had its vowels stolen.</b> Consonants are shown; every vowel is a locked vault marked <b>?</b>.</li>"
+    + "<li><b>Click a vault</b>, then <b>buy a vowel</b> from the fence. A correct vowel clicks open in green. A wrong vowel costs its price <b>and</b> a strike.</li>"
+    + "<li><b>3 strikes</b> and the word escapes &mdash; no points for it. Open every vault to crack the word.</li>"
+    + "<li><b>Solve it:</b> type the whole word for a <b>+50 bonus</b>. A wrong guess costs <b>20 points</b> and a strike.</li>"
+    + "<li><b>Peek</b> (once per word) reveals one random vowel for <b>&minus;15 points</b>.</li>"
+    + "<li><b>8 words per game, 12 coins per word.</b> Each cracked word scores <b>100 + 10 &times; coins left</b>. Unspent coins are worth more than spent ones &mdash; buy smart.</li>"
+    + "</ul></div>"
+    + '<div class="duo"><div class="card"><h2>The fence&rsquo;s prices</h2><div class="prices">'
+    + '<div class="price"><b>A</b><span>1 coin</span></div><div class="price"><b>E</b><span>1 coin</span></div>'
+    + '<div class="price"><b>I</b><span>2 coins</span></div><div class="price"><b>O</b><span>2 coins</span></div>'
+    + '<div class="price"><b>U</b><span>3 coins</span></div></div>'
+    + '<p class="center" style="color:var(--muted);margin:8px 0 0">Common vowels are cheap. Rare ones cost you &mdash; just like the real fence.</p></div>'
+    + '<div class="card"><h2>Controls</h2><ul class="rules">'
+    + "<li><kbd>&larr;</kbd> <kbd>&rarr;</kbd> pick a vault &nbsp;&middot;&nbsp; <kbd>A</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>U</kbd> buy that vowel for the picked vault</li>"
+    + "<li>Mouse: click a vault, then click a vowel. <kbd>Enter</kbd> submits a typed solve guess.</li>"
+    + "</ul></div></div>"
+    + '<div class="center"><button class="btn" id="start-btn">Start the heist &mdash; 8 words</button></div>'
+    + '<p class="foot">80 everyday English words, 4&ndash;10 letters, each with a one-line clue. No account, no network &mdash; just you and the fence.</p>';
+}
+function renderPlay() {
+  var html = '<div class="hud">'
+    + '<div class="stat"><b>' + (wordIndex + 1) + " / " + WORDS_PER_GAME + "</b><span>Word</span></div>"
+    + '<div class="stat"><b>' + score + "</b><span>Score</span></div>"
+    + '<div class="stat"><b>' + coins + " &#9679;</b><span>Coins</span></div>"
+    + '<div class="stat"><b>' + streak + "</b><span>Streak</span></div>"
+    + '<div class="stat"><b>' + strikeHtml() + "</b><span>Strikes</span></div></div>"
+    + '<div class="card"><p class="clue">' + esc(clue) + "</p>" + tilesHtml()
+    + '<p class="center" style="color:var(--muted);margin:0">Vault ' + (selected + 1) + " of " + vaults.length + " picked &mdash; buy its vowel below</p></div>"
+    + '<div class="card"><h2 style="text-align:center">Buy a vowel from the fence</h2>' + shopHtml()
+    + '<div class="actions"><button class="btn ghost small" id="peek-btn"' + (peekUsed ? " disabled" : "") + ">Peek &mdash; reveal one vowel (&minus;15 pts)</button></div>"
+    + '<div class="solve-row"><input id="solve-input" maxlength="12" placeholder="Type the whole word&hellip;" autocomplete="off">'
+    + '<button class="btn small" id="solve-btn">Solve it! (+50)</button></div>'
+    + '<p class="msg ' + messageKind + '">' + message + "</p></div>"
+    + '<p class="foot">Arrows pick a vault &middot; A E I O U buy a vowel &middot; Enter solves</p>';
+  if (overlay) {
+    if (overlay.kind === "cracked") {
+      html += '<div class="overlay"><div class="card"><h2>&#127942; Word cracked!</h2>'
+        + '<p style="font-size:20px">The word was <b style="color:var(--gold);letter-spacing:2px">' + word + "</b></p>"
+        + '<p class="big-score">+' + overlay.points + "</p>"
+        + "<p>100 for the crack + 10 &times; " + coins + " coins left" + (overlay.bonus ? " + 50 solve bonus" : "") + ".</p>"
+        + '<button class="btn" id="next-btn">' + (wordIndex + 1 >= WORDS_PER_GAME ? "See the loot" : "Next word") + "</button></div></div>";
+    } else {
+      html += '<div class="overlay"><div class="card"><h2>&#128128; It got away&hellip;</h2>'
+        + '<p style="font-size:20px">The word was <b style="color:var(--gold);letter-spacing:2px">' + word + "</b></p>"
+        + "<p>" + esc(overlay.why || "") + "</p><p>No points for this one &mdash; the fence keeps your coins.</p>"
+        + '<button class="btn" id="next-btn">' + (wordIndex + 1 >= WORDS_PER_GAME ? "See the loot" : "Next word") + "</button></div></div>";
+    }
+  }
+  return html;
+}
+function renderEnd() {
+  var e = demoEnd || {
+    score: score, crackedCount: cracked.length, accuracy: buys ? Math.round(100 * goodBuys / buys) : null,
+    bestStreak: bestStreak, coinsUnspent: coinsUnspent,
+    crackedWords: cracked.slice(), escapedWords: escaped.slice()
+  };
+  var acc = e.accuracy === null ? "&mdash;" : e.accuracy + "%";
+  var html = "<h1>THE LOOT</h1>"
+    + '<p class="tag">The heist is over. Count what you carried out.</p>'
+    + '<div class="card center"><div class="big-score">' + e.score + '</div><p style="margin:0">total score</p></div>'
+    + '<div class="grid">'
+    + '<div class="stat"><b>' + e.crackedCount + " / " + WORDS_PER_GAME + "</b><span>Words cracked</span></div>"
+    + '<div class="stat"><b>' + acc + "</b><span>Vowel accuracy</span></div>"
+    + '<div class="stat"><b>' + e.bestStreak + "</b><span>Best streak</span></div>"
+    + '<div class="stat"><b>' + e.coinsUnspent + "</b><span>Coins unspent</span></div></div>"
+    + '<div class="card"><h2>Words cracked</h2><div class="wordlist">';
+  for (var i = 0; i < e.crackedWords.length; i++) html += "<span>" + e.crackedWords[i] + "</span>";
+  for (var j = 0; j < e.escapedWords.length; j++) html += '<span class="escaped">' + e.escapedWords[j] + " &mdash; escaped</span>";
+  if (e.crackedWords.length === 0 && e.escapedWords.length === 0) html += '<span style="background:var(--card2);border-color:var(--line);color:var(--muted)">No words yet</span>';
+  html += "</div></div>"
+    + '<div class="center"><button class="btn" id="again-btn">Play again</button></div>'
+    + '<p class="foot">Every vowel you bought wisely is 10 points still in your pocket.</p>';
+  return html;
+}
+function render() {
+  var app = $("#app");
+  app.innerHTML = screen === "start" ? renderStart() : screen === "play" ? renderPlay() : renderEnd();
+  var b;
+  if ((b = $("#start-btn"))) b.addEventListener("click", function () { newGame(); render(); });
+  if ((b = $("#again-btn"))) b.addEventListener("click", function () { newGame(); render(); });
+  if ((b = $("#next-btn"))) b.addEventListener("click", nextWord);
+  if ((b = $("#peek-btn"))) b.addEventListener("click", peek);
+  if ((b = $("#solve-btn"))) b.addEventListener("click", solve);
+  var input = $("#solve-input");
+  if (input) input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); solve(); } ev.stopPropagation(); });
+  var vaultEls = app.querySelectorAll("[data-vault]");
+  for (var i = 0; i < vaultEls.length; i++) {
+    vaultEls[i].addEventListener("click", function (ev) { selectVault(parseInt(ev.currentTarget.getAttribute("data-vault"), 10)); });
+  }
+  var vowelEls = app.querySelectorAll("[data-vowel]");
+  for (var j = 0; j < vowelEls.length; j++) {
+    vowelEls[j].addEventListener("click", function (ev) { buyVowel(ev.currentTarget.getAttribute("data-vowel")); });
+  }
+}
+
+/* ---------- keyboard ---------- */
+document.addEventListener("keydown", function (ev) {
+  if (screen !== "play" || overlay) return;
+  var tag = (ev.target && ev.target.tagName) || "";
+  if (tag === "INPUT") return;
+  if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+    ev.preventDefault();
+    var dir = ev.key === "ArrowLeft" ? -1 : 1, next = selected;
+    for (var step = 0; step < vaults.length; step++) {
+      next = (next + dir + vaults.length) % vaults.length;
+      if (!locked[vaults[next]]) { selectVault(next); return; }
+    }
+  }
+  var k = ev.key.toUpperCase();
+  if (VOWELS.indexOf(k) >= 0) { ev.preventDefault(); buyVowel(k); }
+});
+
+/* ---------- screenshots: ?shot=start|play|end&seed=N ---------- */
+(function init() {
+  var q = params();
+  var shot = q.get("shot");
+  var seed = parseInt(q.get("seed") || "1", 10) || 1;
+  if (shot === "play") {
+    newGame(seed);
+    // stage on a vowel-rich word so the shot shows several vaults, not one
+    for (var k = 0; k < deck.length; k++) {
+      var vcount = 0;
+      for (var c = 0; c < deck[k][0].length; c++) if (isVowel(deck[k][0][c])) vcount++;
+      if (vcount >= 3) { wordIndex = k; startWord(); break; }
+    }
+    // stage a round already in progress: two vaults open, one strike, coins spent
+    var open = 0;
+    for (var i = 0; i < vaults.length && open < 2; i++) {
+      locked[vaults[i]] = true; goodBuys++; buys++; open++;
+    }
+    coins = 8; strikes = 1; score = 100;
+    for (var j = 0; j < vaults.length; j++) if (!locked[vaults[j]]) { selected = j; break; }
+    setMsg("The fence is open for business — pick a vault and buy its vowel.", "info");
+  } else if (shot === "end") {
+    demoEnd = {
+      score: 940, crackedCount: 7, accuracy: 86, bestStreak: 4, coinsUnspent: 61,
+      crackedWords: ["TREASURE", "GOLD", "CASTLE", "DRAGON", "OCEAN", "PIANO", "BANANA"],
+      escapedWords: ["WHISPER"]
+    };
+    screen = "end";
+    render();
+  } else {
+    screen = "start";
+    render();
+  }
+})();
+</script>
+</body>
+</html>
